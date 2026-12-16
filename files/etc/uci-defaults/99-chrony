@@ -1,0 +1,16 @@
+#!/bin/sh
+# Use chrony as the NTP client instead of the busybox sysntpd.
+
+uci -q set system.ntp.enabled='0'
+uci -q set system.ntp.enable_server='0'
+uci -q commit system
+
+/etc/init.d/sysntpd disable 2>/dev/null
+/etc/init.d/chronyd enable 2>/dev/null
+
+# On first boot rcS has already expanded its startup list by the time this
+# script runs, so the rc.d symlink above is not picked up until next boot.
+# Start chronyd explicitly; the iface hotplug marks its sources online later.
+( sleep 5; /etc/init.d/chronyd restart ) >/dev/null 2>&1 &
+
+exit 0

@@ -1,25 +1,21 @@
 #!/bin/bash
 #
-# Copyright (c) 2019-2020 P3TERX <https://p3terx.com>
+# OpenWrt DIY script part 1 (before feeds update/install)
+# Runs inside the openwrt source directory.
 #
-# This is free software, licensed under the MIT License.
-# See /LICENSE for more information.
-#
-# https://github.com/P3TERX/Actions-OpenWrt
-# File name: diy-part1.sh
-# Description: OpenWrt DIY script part 1 (Before Update feeds)
-#
+set -euo pipefail
 
-# Uncomment a feed source
-#sed -i 's/^#\(.*helloworld\)/\1/' feeds.conf.default
+mkdir -p package/three-party
 
-# Add a feed source
-#echo 'src-git helloworld https://github.com/fw876/helloworld' >>feeds.conf.default
-#echo 'src-git passwall https://github.com/xiaorouji/openwrt-passwall' >>feeds.conf.default
+# Argon theme. Since v3.0 the settings page is built into the theme package;
+# the old luci-app-argon-config is no longer needed.
+rm -rf package/three-party/luci-theme-argon
+git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git \
+	package/three-party/luci-theme-argon
 
-
-# git clone https://github.com/rufengsuixing/luci-app-adguardhome package/luci-app-adguardhome --depth=1
-# git clone https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon --depth=1
-# git clone https://github.com/jerrykuku/luci-app-argon-config.git package/luci-app-argon-config --depth=1
-# git clone https://github.com/sbwml/luci-app-mosdns package/luci-app-mosdns --depth=1
-git clone https://github.com/vernesong/OpenClash.git package/luci-app-openclash --depth=1
+# OpenClash. The package Makefile lives in the luci-app-openclash/ subdirectory,
+# so copy that directory into package/ instead of cloning the repo as a package.
+rm -rf package/three-party/luci-app-openclash /tmp/OpenClash
+git clone --depth 1 https://github.com/vernesong/OpenClash.git /tmp/OpenClash
+cp -r /tmp/OpenClash/luci-app-openclash package/three-party/luci-app-openclash
+rm -rf /tmp/OpenClash

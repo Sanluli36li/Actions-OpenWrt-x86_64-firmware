@@ -1,27 +1,42 @@
-这个库用于自动编译[自用AiO服务器](https://36li.icu/%e5%9f%ba%e4%ba%8ed1581%e7%9a%84%e5%9e%83%e5%9c%be%e4%bd%acallinone%e6%9c%8d%e5%8a%a1%e5%99%a8/)的x86_64 [OpenWrt](https://github.com/openwrt/openwrt)固件  
-  
-[OpenWrt自动编译](https://p3terx.com/archives/build-openwrt-with-github-actions.html)
-  
+这个库用于自动编译[自用AiO服务器](https://36li.icu/%e5%9f%ba%e4%ba%8ed1581%e7%9a%84%e5%9e%83%e5%9c%be%e4%bd%acallinone%e6%9c%8d%e5%8a%a1%e5%99%a8/)的 x86_64 [OpenWrt](https://github.com/openwrt/openwrt) 固件。
+
+- 源码：官方 `openwrt-25.12` 稳定分支（内核 6.12，apk 包管理器）
+- 镜像：`x86/64` generic，rootfs 1G，ext4 / squashfs 均带 `.img.gz`
+- 构建：GitHub Actions `ubuntu-24.04`
+
 **注意:**  
-根目录大小调整为1G，请注意分配空间  
-由于分配了1G空间，所以`.img`文件特别大，升级时请直接上传`.img.gz`文件  
+根目录大小调整为 1G，请注意分配空间。升级时请直接上传 `.img.gz` 文件。
 
-### 额外包的列表
-Package | 描述 | URL
+### 触发方式
+
+- **手动**：Actions → Build OpenWrt x86_64 → Run workflow
+- **每日检测**：每天 00:00（北京时间）比对 `openwrt-25.12` 最新提交，与上次成功构建的提交一致则跳过，有更新才编译
+
+### 固件内容
+
+Package | 说明 | 来源
 -|-|-
-`dnsmasq-full`          | | 
-`ethtool-full`          | |
-`kmod-bnx2x`            | QLogic BCM5771x/578xx 驱动 | 
-`luci-app-ddns`		    | 动态DNS | 
-`luci-app-smartdns`     | DNS服务 | 
-`luci-app-upnp`         | uPnP服务 | 
-`luci-compat`           | 兼容组件 |
-`openssh-sftp-server`   | SFTP服务 | 
-**来自非官方源** | | 
-`luci-app-adguardhome`  | 广告拦截服务 | [Github](https://github.com/rufengsuixing/luci-app-adguardhome)
-`luci-app-argon-config` | Argon主题配置 | [Github](https://github.com/jerrykuku/luci-app-argon-config/)
-`luci-app-*********`    | ? | 
-`luci-theme-argon`      | Argon主题 | [Github](https://github.com/jerrykuku/luci-theme-argon)
+`luci` + `luci-theme-argon` | LuCI 与 Argon 主题（v3 已内置设置页，无需 argon-config） | 官方 feed / [Github](https://github.com/jerrykuku/luci-theme-argon)
+`luci-app-openclash` | OpenClash 插件（含 bash、ruby、ruby-yaml、kmod-tun、kmod-inet-diag、kmod-nft-tproxy、dnsmasq-full(nftset) 等依赖） | [Github](https://github.com/vernesong/OpenClash)
+`chrony` + `luci-app-chrony` | NTP 客户端；通过 `files/etc/uci-defaults/99-chrony` 关闭 busybox sysntpd 并启用 chronyd | 官方 feed
+`kmod-bnx2x` | BCM57810S 驱动 | 官方 feed
+`ethtool-full` | 查看协商速率等链路信息 | 官方 feed
 
-### Patch
-`993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch` bnx2x 2.5G补丁 没找到原始来源，直接从[LEDE](https://github.com/coolsnowwolf/lede/blob/master/target/linux/x86/patches-5.15/993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch)抓  
+OpenClash 的 Clash/Mihomo 内核不随插件打包，首次启动时会联网下载。
+
+### 2.5G 补丁
+
+主线 6.12 的 bnx2x 驱动在 Warpcore/BCM8727 路径上不支持 2.5G，官方原版固件无法与 MA5671A 完成 2.5G 协商，因此仍需补丁：
+
+`patches/993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch`
+
+这是 [LEDE](https://github.com/coolsnowwolf/lede/blob/master/target/linux/x86/patches-6.12/993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch) 的 6.12 版本，仓库内保存固定副本，由 `diy-part2.sh` 安装到 `target/linux/x86/patches-6.12/`。已验证可干净应用到 OpenWrt 25.12 使用的 Linux 6.12.121。
+
+### 刷机后验证
+
+```sh
+dmesg | grep -i bnx2x        # 应出现 NIC Link is Up, 2500 Mbps full duplex
+ethtool eth3                 # Speed: 2500Mb/s
+chronyc tracking             # 确认 chronyd 已工作
+logread | grep chronyd
+```
