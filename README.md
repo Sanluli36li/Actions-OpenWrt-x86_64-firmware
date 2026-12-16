@@ -22,6 +22,9 @@ mihomo 内核 | 构建时下载 MetaCubeX/mihomo 的 `linux-amd64` 单文件内�
 `chrony` + `luci-app-chrony` | NTP 客户端；通过 `files/etc/uci-defaults/99-chrony` 关闭 busybox sysntpd 并启用 chronyd | 官方 feed
 `kmod-bnx2x` | BCM57810S 驱动 | 官方 feed
 `ethtool-full` | 查看协商速率等链路信息 | 官方 feed
+`openssh-server` / `openssh-keygen` / `openssh-client` / `openssh-client-utils` / `openssh-sftp-server` / `openssh-sftp-client` / `openssh-moduli` | 完整 OpenSSH 套件（替代 dropbear，dropbear 不再编入）；`files/etc/uci-defaults/99-sshd` 启用并启动 sshd，`files/etc/ssh/sshd_config.d/10-openwrt.conf` 允许 root 密码/公钥登录 | 官方 feed
+`luci-app-nlbwmon` | 按设备流量统计（nlbwmon） | 官方 feed
+`luci-app-vnstat2` | 按接口的流量/带宽历史统计（vnstat2） | 官方 feed
 
 OpenClash 的 Clash/Mihomo 内核不随插件打包，本仓库在构建时把 mihomo 内核直接写入固件（见上表）；OpenClash 默认关闭内核自动更新（`auto_update '0'`、`core_version '0'`），因此不会在首次启动时联网下载或覆盖内置内核。如需在固件内升级内核，修改 workflow 中的 `MIHOMO_VERSION` 重新构建即可。
 
@@ -40,4 +43,7 @@ dmesg | grep -i bnx2x        # 应出现 NIC Link is Up, 2500 Mbps full duplex
 ethtool eth3                 # Speed: 2500Mb/s
 chronyc tracking             # 确认 chronyd 已工作
 logread | grep chronyd
+/etc/init.d/sshd status      # OpenSSH 运行中；dropbear 已不在固件中
 ```
+
+注意：使用 OpenSSH 后，公钥放在 `/root/.ssh/authorized_keys`；LuCI 自带的“SSH 密钥”页面只管理 dropbear 的 `/etc/dropbear/authorized_keys`，不再适用。首次开机会由 `sshd` init 脚本自动生成 `/etc/ssh/ssh_host_*_key`。

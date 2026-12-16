@@ -1,0 +1,6 @@
+#!/bin/sh
+# OpenSSH is the only SSH server (dropbear is not built into this image).
+# Enable sshd at boot and start it once during first boot, after procd is up.
+/etc/init.d/sshd enable
+( sleep 3; /etc/init.d/sshd restart ) >/dev/null 2>&1 &
+exit 0

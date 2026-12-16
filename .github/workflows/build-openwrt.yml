@@ -131,12 +131,17 @@ jobs:
         run: |
           cd openwrt
           make defconfig
-          for p in luci-theme-argon luci-app-openclash chrony luci-app-chrony kmod-bnx2x; do
+          for p in luci-theme-argon luci-app-openclash chrony luci-app-chrony kmod-bnx2x \
+                   openssh-server openssh-sftp-server luci-app-nlbwmon luci-app-vnstat2; do
             grep -q "^CONFIG_PACKAGE_$p=y" .config || {
               echo "::error::package $p is not selected in .config"
               exit 1
             }
           done
+          if grep -q "^CONFIG_PACKAGE_dropbear=y" .config; then
+            echo "::error::dropbear must not be selected together with openssh-server"
+            exit 1
+          fi
           test -f target/linux/x86/patches-6.12/993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch
           test -x files/etc/openclash/core/clash_meta
 
