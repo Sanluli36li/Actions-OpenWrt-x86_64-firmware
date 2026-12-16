@@ -19,6 +19,8 @@ env:
   CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
+  # mihomo 内核版本：latest 表示构建时取 MetaCubeX/mihomo 最新 release，也可写死如 v1.19.35
+  MIHOMO_VERSION: latest
   TZ: Asia/Shanghai
 
 jobs:
@@ -105,6 +107,25 @@ jobs:
           cd openwrt
           "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
+      - name: Bundle mihomo core for OpenClash
+        if: steps.decide.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          if [ "$MIHOMO_VERSION" = "latest" ]; then
+            TAG=$(curl -fsSI --max-time 60 https://github.com/MetaCubeX/mihomo/releases/latest \
+              | tr -d '\r' | grep -i '^location:' | awk -F/ '{print $NF}')
+          else
+            TAG="v${MIHOMO_VERSION#v}"
+          fi
+          echo "mihomo version: $TAG"
+          test -n "$TAG"
+          mkdir -p openwrt/files/etc/openclash/core
+          curl -fL --retry 3 --max-time 300 -o /tmp/mihomo.gz \
+            "https://github.com/MetaCubeX/mihomo/releases/download/${TAG}/mihomo-linux-amd64-${TAG}.gz"
+          gzip -dc /tmp/mihomo.gz > openwrt/files/etc/openclash/core/clash_meta
+          chmod 0755 openwrt/files/etc/openclash/core/clash_meta
+          openwrt/files/etc/openclash/core/clash_meta -v
+
       - name: Generate .config
         if: steps.decide.outputs.build == 'true'
         run: |
@@ -117,6 +138,7 @@ jobs:
             }
           done
           test -f target/linux/x86/patches-6.12/993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch
+          test -x files/etc/openclash/core/clash_meta
 
       - name: Download source packages
         if: steps.decide.outputs.build == 'true'
