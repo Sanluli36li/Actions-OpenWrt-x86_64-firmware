@@ -19,8 +19,9 @@ env:
   CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
-  # mihomo 内核版本：latest 表示构建时取 MetaCubeX/mihomo 最新 release，也可写死如 v1.19.35
-  MIHOMO_VERSION: latest
+  # OpenClash 内核：smart = 带 LGBM 智能分流的 mihomo 分支（与现有配置一致），可改为 meta
+  OPENCLASH_CORE: smart
+  OPENCLASH_CORE_BRANCH: master
   TZ: Asia/Shanghai
 
 jobs:
@@ -107,24 +108,27 @@ jobs:
           cd openwrt
           "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
-      - name: Bundle mihomo core for OpenClash
+      - name: Bundle OpenClash core
         if: steps.decide.outputs.build == 'true'
         run: |
           set -euo pipefail
-          if [ "$MIHOMO_VERSION" = "latest" ]; then
-            TAG=$(curl -fsSI --max-time 60 https://github.com/MetaCubeX/mihomo/releases/latest \
-              | tr -d '\r' | grep -i '^location:' | awk -F/ '{print $NF}')
-          else
-            TAG="v${MIHOMO_VERSION#v}"
-          fi
-          echo "mihomo version: $TAG"
-          test -n "$TAG"
+          CORE_URL="https://raw.githubusercontent.com/vernesong/OpenClash/core/${OPENCLASH_CORE_BRANCH}/${OPENCLASH_CORE}/clash-linux-amd64.tar.gz"
+          echo "OpenClash core: ${OPENCLASH_CORE} (${OPENCLASH_CORE_BRANCH}) <- ${CORE_URL}"
+          rm -rf /tmp/oc-core && mkdir -p /tmp/oc-core
+          curl -fL --retry 3 --max-time 300 -o /tmp/oc-core.tar.gz "$CORE_URL"
+          tar -xzf /tmp/oc-core.tar.gz -C /tmp/oc-core
+          # tarball 内只有一个名为 clash 的二进制
+          test -x /tmp/oc-core/clash
           mkdir -p openwrt/files/etc/openclash/core
-          curl -fL --retry 3 --max-time 300 -o /tmp/mihomo.gz \
-            "https://github.com/MetaCubeX/mihomo/releases/download/${TAG}/mihomo-linux-amd64-${TAG}.gz"
-          gzip -dc /tmp/mihomo.gz > openwrt/files/etc/openclash/core/clash_meta
-          chmod 0755 openwrt/files/etc/openclash/core/clash_meta
-          openwrt/files/etc/openclash/core/clash_meta -v
+          install -m 0755 /tmp/oc-core/clash openwrt/files/etc/openclash/core/clash_meta
+          CORE_BIN=openwrt/files/etc/openclash/core/clash_meta
+          "$CORE_BIN" -v
+          if [ "$OPENCLASH_CORE" = "smart" ]; then
+            "$CORE_BIN" -v | grep -qi smart || {
+              echo "::error::downloaded core is not a Smart core"
+              exit 1
+            }
+          fi
 
       - name: Generate .config
         if: steps.decide.outputs.build == 'true'

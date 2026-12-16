@@ -18,7 +18,7 @@ Package | 说明 | 来源
 -|-|-
 `luci` + `luci-theme-argon` | LuCI 与 Argon 主题（v3 已内置设置页，无需 argon-config） | 官方 feed / [Github](https://github.com/jerrykuku/luci-theme-argon)
 `luci-app-openclash` | OpenClash 插件（含 bash、ruby、ruby-yaml、kmod-tun、kmod-inet-diag、kmod-nft-tproxy、dnsmasq-full(nftset) 等依赖） | [Github](https://github.com/vernesong/OpenClash)
-mihomo 内核 | 构建时下载 MetaCubeX/mihomo 的 `linux-amd64` 单文件内核，放到 `/etc/openclash/core/clash_meta`，无需首次启动联网下载；版本由 workflow 的 `MIHOMO_VERSION` 控制（`latest` 或如 `v1.19.35`） | [Github](https://github.com/MetaCubeX/mihomo/releases)
+OpenClash Smart 内核 | 构建时下载 [vernesong/OpenClash](https://github.com/vernesong/OpenClash) 的 `core/master/smart/clash-linux-amd64.tar.gz`（`Mihomo Meta alpha-smart-...`，带 LGBM 智能分流），解压为 `/etc/openclash/core/clash_meta`，无需首次启动联网下载；workflow 中 `OPENCLASH_CORE` 控制类型（`smart` / `meta`） | [Github](https://github.com/vernesong/OpenClash/tree/master/core)
 `chrony` + `luci-app-chrony` | NTP 客户端；通过 `files/etc/uci-defaults/99-chrony` 关闭 busybox sysntpd 并启用 chronyd | 官方 feed
 `kmod-bnx2x` | BCM57810S 驱动 | 官方 feed
 `ethtool-full` | 查看协商速率等链路信息 | 官方 feed
@@ -26,7 +26,7 @@ mihomo 内核 | 构建时下载 MetaCubeX/mihomo 的 `linux-amd64` 单文件内�
 `luci-app-nlbwmon` | 按设备流量统计（nlbwmon） | 官方 feed
 `luci-app-vnstat2` | 按接口的流量/带宽历史统计（vnstat2） | 官方 feed
 
-OpenClash 的 Clash/Mihomo 内核不随插件打包，本仓库在构建时把 mihomo 内核直接写入固件（见上表）；OpenClash 默认关闭内核自动更新（`auto_update '0'`、`core_version '0'`），因此不会在首次启动时联网下载或覆盖内置内核。如需在固件内升级内核，修改 workflow 中的 `MIHOMO_VERSION` 重新构建即可。
+OpenClash 插件本身不包含内核，本仓库在构建时把 OpenClash 官方 Smart 内核直接写入固件（见上表，当前版本 `Mihomo Meta alpha-smart-gdaf3ad0`，与现有路由器上的内核一致）。固件内默认为新装配置（`auto_update '0'`、`core_version '0'`），不会在首次启动时联网下载或覆盖内置内核；如果导入使用 `core_type 'Smart'` 的旧配置，启动时 `clash_meta -v | grep smart` 能匹配，也不会触发内核重新下载。Smart 内核的 LGBM 模型 `/etc/openclash/Model.bin` 和 Geo 数据库没有放进固件，首次启用 Smart 分流时由 OpenClash 自动下载（或用备份里的文件手动放入）。升级内核改 `OPENCLASH_CORE` 后重新构建即可。
 
 ### 2.5G 补丁
 
