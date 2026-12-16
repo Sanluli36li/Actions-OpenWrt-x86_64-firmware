@@ -19,6 +19,7 @@ env:
   CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
+  DIY_P3_SH: diy-part3.sh
   # OpenClash 内核：smart = 带 LGBM 智能分流的 mihomo 分支（与现有配置一致），可改为 meta
   OPENCLASH_CORE: smart
   OPENCLASH_CORE_BRANCH: master
@@ -130,6 +131,13 @@ jobs:
             }
           fi
 
+      - name: Bundle NetEase UU Game Booster plugin
+        if: steps.decide.outputs.build == 'true'
+        run: |
+          chmod +x "$DIY_P3_SH"
+          cd openwrt
+          "$GITHUB_WORKSPACE/$DIY_P3_SH"
+
       - name: Generate .config
         if: steps.decide.outputs.build == 'true'
         run: |
@@ -148,6 +156,9 @@ jobs:
           fi
           test -f target/linux/x86/patches-6.12/993-bnx2x_warpcore_8727_2_5g_sgmii_txfault.patch
           test -x files/etc/openclash/core/clash_meta
+          test -x files/usr/sbin/uu/uuplugin_monitor.sh
+          test -f files/usr/sbin/uu/uu.tar.gz
+          test -x files/etc/rc.d/S99uuplugin || test -L files/etc/rc.d/S99uuplugin
 
       - name: Download source packages
         if: steps.decide.outputs.build == 'true'

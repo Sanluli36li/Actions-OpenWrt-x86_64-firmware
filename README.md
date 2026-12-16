@@ -25,8 +25,13 @@ OpenClash Smart 内核 | 构建时下载 [vernesong/OpenClash](https://github.co
 `openssh-server` / `openssh-keygen` / `openssh-client` / `openssh-client-utils` / `openssh-sftp-server` / `openssh-sftp-client` / `openssh-moduli` | 完整 OpenSSH 套件（替代 dropbear，dropbear 不再编入）；`files/etc/uci-defaults/99-sshd` 启用并启动 sshd，`files/etc/ssh/sshd_config.d/10-openwrt.conf` 允许 root 密码/公钥登录 | 官方 feed
 `luci-app-nlbwmon` | 按设备流量统计（nlbwmon） | 官方 feed
 `luci-app-vnstat2` | 按接口的流量/带宽历史统计（vnstat2） | 官方 feed
+网易 UU 加速器主机加速模块 | 官方 OpenWrt x86_64 插件（无 LuCI 页面，手机 UU 主机加速 App 扫码绑定）。构建时由 `diy-part3.sh` 从网易官方 API 下载并校验 md5，预置到 `/usr/sbin/uu/`（`uuplugin_monitor.sh`、`uu.tar.gz`、`S99uuplugin`，随系统启动并自动更新）；依赖 `kmod-tun`、`curl`、`ca-bundle`，均已内置 | 网易官方 `router.uu.163.com` API
 
 OpenClash 插件本身不包含内核，本仓库在构建时把 OpenClash 官方 Smart 内核直接写入固件（见上表，当前版本 `Mihomo Meta alpha-smart-gdaf3ad0`，与现有路由器上的内核一致）。固件内默认为新装配置（`auto_update '0'`、`core_version '0'`），不会在首次启动时联网下载或覆盖内置内核；如果导入使用 `core_type 'Smart'` 的旧配置，启动时 `clash_meta -v | grep smart` 能匹配，也不会触发内核重新下载。Smart 内核的 LGBM 模型 `/etc/openclash/Model.bin` 和 Geo 数据库没有放进固件，首次启用 Smart 分流时由 OpenClash 自动下载（或用备份里的文件手动放入）。升级内核改 `OPENCLASH_CORE` 后重新构建即可。
+
+### 网易 UU 加速器主机加速
+
+`diy-part3.sh` 在构建时通过网易官方接口（`/api/plugin?type=openwrt-x86_64` 与 `/api/script/monitor?type=openwrt`）拉取 x86_64 的 UU 插件包和监控脚本，校验 md5 后放入固件的 `/usr/sbin/uu/`，并写入 `/etc/rc.d/S99uuplugin` 开机启动。插件二进制是静态链接的 x86-64 ELF（`uuplugin` + 内置 `xtables-nft-multi`），不需要额外依赖包；开机后 monitor 会在 `/tmp/uu` 运行 `uuplugin`，联网时自动检查更新。使用方式：手机打开“UU 主机加速”App，在同一局域网内扫码绑定即可，无 LuCI 界面。仓库不保存闭源二进制，每次构建动态拉取最新版（本次构建为 v14.14.4，md5 `0eb1d3078b6553e8917139e8afe4f4af`）。
 
 ### 2.5G 补丁
 
