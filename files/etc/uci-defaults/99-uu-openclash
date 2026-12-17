@@ -1,0 +1,41 @@
+#!/bin/sh
+# UU Game Booster / OpenClash coexistence.
+#
+# UU accelerates consoles through its own tun163 device (fwmark 0x163 -> table
+# 163). fw4 must allow forwarding to tun163, and OpenClash's DNS hijack /
+# transparent proxy must not steal traffic from the devices UU accelerates.
+#
+# Nothing is hardcoded about which devices are accelerated: a cron job runs
+# /usr/bin/uu-openclash-sync.sh (see that script) and adds/removes the IPs of
+# UU-accelerated devices from OpenClash's bypass list automatically.
+# tun163 is UU's fixed tunnel device name (derived from UU's fwmark 0x163).
+
+# firewall: dedicated zone for UU's tun163 (no masquerade) + lan -> uu forwarding.
+if ! uci -q get firewall.uu_zone >/dev/null 2>&1; then
+	uci -q set firewall.uu_zone=zone
+	uci -q set firewall.uu_zone.name='uu'
+	uci -q set firewall.uu_zone.device='tun163'
+	uci -q set firewall.uu_zone.input='ACCEPT'
+	uci -q set firewall.uu_zone.output='ACCEPT'
+	uci -q set firewall.uu_zone.forward='ACCEPT'
+	uci -q set firewall.uu_zone.masq='0'
+	uci -q set firewall.uu_zone.mtu_fix='0'
+fi
+if ! uci -q get firewall.lan_uu >/dev/null 2>&1; then
+	uci -q set firewall.lan_uu=forwarding
+	uci -q set firewall.lan_uu.src='lan'
+	uci -q set firewall.lan_uu.dest='uu'
+fi
+uci -q commit firewall
+
+# Run the UU -> OpenClash bypass sync every minute from cron.
+mkdir -p /etc/crontabs
+touch /etc/crontabs/root
+grep -q 'uu-openclash-sync' /etc/crontabs/root || \
+	echo '* * * * * /usr/bin/uu-openclash-sync.sh' >> /etc/crontabs/root
+/etc/init.d/cron enable 2>/dev/null
+
+# Kick off one sync after first boot once services are up (cron covers later).
+( sleep 30; /usr/bin/uu-openclash-sync.sh ) >/dev/null 2>&1 &
+
+exit 0
