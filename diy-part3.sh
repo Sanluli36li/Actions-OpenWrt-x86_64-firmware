@@ -77,3 +77,37 @@ ln -sf /usr/sbin/uu/S99uuplugin files/etc/rc.d/S99uuplugin
 
 echo "Bundled NetEase UU Game Booster plugin into $UU_DIR"
 ls -l "$UU_DIR"
+
+# ===========================================================================
+# Bundle subconverter (local Clash subscription conversion service, x86_64).
+# Listens on 127.0.0.1:25500 only (pref.ini); started by /etc/init.d/subconverter.
+# The Aethersailor template files/etc/subconverter/config/Custom_Clash.ini is
+# committed in this repo and preserved here.
+# ===========================================================================
+SC_VERSION="v0.9.0"
+SC_URL="https://github.com/tindy2013/subconverter/releases/download/${SC_VERSION}/subconverter_linux64.tar.gz"
+SC_SHA256="884a6d1168267eba076fcdd5171215bacf98c17948ab526e4cbbdcad5f7a0217"
+SC_BIN="files/usr/bin/subconverter"
+SC_ETC="files/etc/subconverter"
+mkdir -p "$(dirname "$SC_BIN")" "$SC_ETC"
+SC_TMP=$(mktemp -d)
+curl -fsSL --retry 3 --max-time 300 -o "$SC_TMP/sc.tar.gz" "$SC_URL"
+if ! printf '%s  %s\n' "$SC_SHA256" "$SC_TMP/sc.tar.gz" | sha256sum -c -; then
+    echo "subconverter tarball sha256 mismatch" >&2
+    rm -rf "$SC_TMP"
+    exit 1
+fi
+tar -xzf "$SC_TMP/sc.tar.gz" -C "$SC_TMP"
+install -m 0755 "$SC_TMP/subconverter/subconverter" "$SC_BIN"
+for d in base config profiles rules snippets; do
+    if [ -d "$SC_TMP/subconverter/$d" ]; then
+        cp -r "$SC_TMP/subconverter/$d" "$SC_ETC/"
+    fi
+done
+# listen on loopback only unless the repo already ships a pref.ini
+if [ ! -f "$SC_ETC/pref.ini" ]; then
+    sed -e 's/^listen=.*/listen=127.0.0.1/' -e 's/^port=.*/port=25500/' \
+        "$SC_TMP/subconverter/pref.example.ini" > "$SC_ETC/pref.ini"
+fi
+rm -rf "$SC_TMP"
+echo "Bundled subconverter $SC_VERSION into $SC_BIN and $SC_ETC"

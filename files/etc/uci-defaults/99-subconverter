@@ -1,0 +1,4 @@
+#!/bin/sh
+
+[ -x /etc/init.d/subconverter ] && /etc/init.d/subconverter enable
+exit 0
