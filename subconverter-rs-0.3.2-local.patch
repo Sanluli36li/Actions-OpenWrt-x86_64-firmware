@@ -1,0 +1,47 @@
+diff --git a/a/src/api/sub.rs b/b/src/api/sub.rs
+index a22ec8f..9940134 100644
+--- a/a/src/api/sub.rs
++++ b/b/src/api/sub.rs
+@@ -583,12 +583,12 @@ pub async fn sub_process(
+ 
+     // 请求参数的覆盖优先级最高
+     if let Some(include) = query.include.as_deref() {
+-        if reg_valid(&include) {
++        if !include.is_empty() && reg_valid(&include) {
+             builder.include_remarks(vec![include.to_owned()]);
+         }
+     }
+     if let Some(exclude) = query.exclude.as_deref() {
+-        if reg_valid(&exclude) {
++        if !exclude.is_empty() && reg_valid(&exclude) {
+             builder.exclude_remarks(vec![exclude.to_owned()]);
+         }
+     }
+diff --git a/a/src/utils/http_std.rs b/b/src/utils/http_std.rs
+index 6799335..2fa4aea 100644
+--- a/a/src/utils/http_std.rs
++++ b/b/src/utils/http_std.rs
+@@ -109,7 +109,7 @@ pub async fn web_get_async(
+     // Build request with headers if specified
+     let mut client_request = client
+         .get(url)
+-        .insert_header(("User-Agent", "subconverter-rs"));
++        .insert_header(("User-Agent", "clash.meta/1.19.20"));
+     if let Some(custom_headers) = headers {
+         for (key, value) in custom_headers {
+             client_request = client_request.insert_header((key.to_string(), value.to_string()));
+diff --git a/a/src/web_handlers/web_api.rs b/b/src/web_handlers/web_api.rs
+index a3a9953..7fb736c 100644
+--- a/a/src/web_handlers/web_api.rs
++++ b/b/src/web_handlers/web_api.rs
+@@ -36,7 +36,9 @@ pub async fn sub_handler(req: HttpRequest, query: web::Query<SubconverterQuery>)
+ 
+     let mut request_headers = HashMap::new();
+     for (key, value) in req.headers() {
+-        request_headers.insert(key.to_string(), value.to_str().unwrap_or("").to_string());
++        if key.as_str().eq_ignore_ascii_case("user-agent") {
++            request_headers.insert(key.to_string(), value.to_str().unwrap_or("").to_string());
++        }
+     }
+ 
+     let mut modified_query = query.into_inner();
